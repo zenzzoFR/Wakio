@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wakio</title>
+<meta name="claude:search" content="Wakio, appli réveil : appli de test avec parcours de leçons d’anglais, d’italien et d’échecs à faire au réveil. Fond sombre, mots à toucher et série de jours.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#1a1730;color:#f6f3ff;font-family:ui-rounded,system-ui,sans-serif;text-align:center}
+main{max-width:390px;margin:auto;padding:16px}
+button{font:700 1.1rem ui-rounded,system-ui,sans-serif;border:2px solid #47416e;border-bottom-width:5px;border-radius:16px;background:#1a1730;color:#f6f3ff;padding:12px 16px;touch-action:manipulation}
+button:active{transform:translateY(3px);border-bottom-width:2px}
+button:focus-visible{outline:3px solid #ffb02e}
+button:disabled{opacity:.3}
+.on,.go{background:#ffb02e;border-color:#b87710;color:#201600}
+.go{width:100%;margin-top:24px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.banner{background:#7b5cff;border-radius:16px;padding:14px;margin:16px 0;font-weight:800}
+.node{display:block;width:80px;height:70px;border-radius:50%;margin:14px auto;font-size:1.7rem}
+.bar{height:16px;border-radius:8px;background:#332e55;overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:#ffb02e}
+#line{min-height:120px;border-block:2px solid #47416e;margin:20px 0;padding:8px}
+#board{display:grid;grid-template-columns:repeat(8,1fr)}
+#board button{aspect-ratio:1;padding:0;border:0;border-radius:0;font-size:2rem;line-height:1;background:#e9e2ff;color:#000;transform:none}
+#board button.d{background:#8f7bd8}
+#board button.on{background:#ffb02e}
+button{transition:transform .12s,background-color .2s,opacity .2s}
+.bar i{transition:width .5s ease-out}
+#ok{position:fixed;inset:0;display:grid;place-items:center;font-size:2rem;font-weight:800}
+#ok span{background:#3ecf8e;color:#06291a;border-radius:24px;padding:24px 32px}
+.c{position:fixed;top:-12px;width:9px;height:14px;pointer-events:none}
+main{padding-bottom:100px}
+.stats{justify-content:space-between;font-weight:800;font-size:1.15rem}
+.o{color:#ff9f1c}.v{color:#ff7ac8}
+.banner{text-align:left;box-shadow:0 5px 0 #5a3fd1}.banner small{opacity:.75}
+.node.on{box-shadow:0 0 0 6px #3a3463}
+.big{font-size:6rem}
+.week span{padding:8px 6px;border-radius:12px;background:#332e55;font-weight:800}.week .ok{background:#ff9f1c;color:#201600}
+.list{display:grid;gap:8px}
+input{width:100%;margin:16px 0;padding:14px;border-radius:14px;border:2px solid #47416e;background:#241f44;color:inherit;font-size:1.1rem}
+.nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:#1a1730;border-top:2px solid #47416e;padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px))}
+.nav button{border-color:transparent;font-size:1.5rem}.nav .sel{border-color:#7b5cff}
+#msg{min-height:2.6em;color:#ffcf75}
+</style>
+</head>
+<body>
+<main id="z"></main>
+<script>
+const z=document.getElementById('z');
+const T={
+'Anglais':{lang:'en-GB',q:[['I wake up early.','Je me réveille tôt','tard dors'],['Let’s have breakfast.','Prenons le petit-déjeuner','dîner avons'],['I am late today.','Je suis en retard aujourd’hui','avance hier'],['Open the window.','Ouvre la fenêtre','porte ferme'],['She drinks some water.','Elle boit de l’eau','mange lait']]},
+'Italien':{lang:'it-IT',q:[['Mi sveglio presto.','Je me réveille tôt','tard dors'],['Ho molto sonno.','J’ai très sommeil','faim peu'],['Bevo un caffè.','Je bois un café','mange thé'],['Oggi fa freddo.','Aujourd’hui il fait froid','chaud demain'],['Apri la porta.','Ouvre la porte','fenêtre ferme']]},
+'Échecs':{q:[['6k1/5ppp/8/8/8/8/8/R5K1','a1','a8'],['r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR','h5','f7'],['7k/8/5K2/8/8/8/6Q1/8','g2','g7']]}};
+let c='Anglais',list,i,total;
+const mix=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const day=d=>{const t=new Date();t.setDate(t.getDate()-d);return t.toLocaleDateString('fr-CA')};
+function el(tag,cls,text,p=z){const e=document.createElement(tag);e.className=cls;e.textContent=text;p.append(e);return e}
+function btn(text,f,p=z,cls=''){const b=el('button',cls,text,p);b.onclick=f;return b}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function anim(e,k,ms=250,o={}){if(!calm)return e.animate(k,{duration:ms,easing:'cubic-bezier(.2,.8,.3,1.3)',...o})}
+const pop=(e,o)=>anim(e,[{transform:'scale(.5)',opacity:0},{transform:'none',opacity:1}],300,o);
+const enter=()=>anim(z,[{transform:'translateX(30px)',opacity:0},{transform:'none',opacity:1}]);
+const shake=e=>anim(e,[0,-10,10,-6,6,0].map(x=>({transform:`translateX(${x}px)`})),350);
+let last=0;
+function good(){const o=el('div','','',document.body);o.id='ok';pop(el('span','','✓ Bravo !',o));i++;setTimeout(()=>{o.remove();ask()},700)}
+function confetti(){if(calm)return;for(let k=0;k<50;k++){const e=el('i','c','',document.body);e.style.left=Math.random()*100+'%';e.style.background=['#ffb02e','#7b5cff','#3ecf8e','#ff6b8b'][k%4];
+ e.animate([{transform:'none'},{transform:`translate(${Math.random()*80-40}px,105vh) rotate(720deg)`}],{duration:1200+Math.random()*1200,easing:'ease-in',fill:'forwards'}).onfinish=()=>e.remove()}}
+let D={cur:'',users:{}},S;
+try{D=Object.assign(D,JSON.parse(localStorage.getItem('rc2')))}catch(e){}
+let save=()=>{try{localStorage.setItem('rc2',JSON.stringify(D))}catch(e){}};
+const streak=()=>S.last===day(0)||S.last===day(1)||(S.last===day(2)&&S.gel)?S.n:0;
+function nav(tab){
+ const n=el('div','nav','');
+ [['🏠','Parcours',home],['🔥','Flamme',flame],['👤','Compte',account]].forEach(([ic,t,f])=>btn(ic,f,n,t===tab?'sel':'').ariaLabel=t);
+}
+function home(){
+ S=D.users[D.cur];if(!S)return account();
+ last=0;z.innerHTML='';
+ const h=el('div','row stats','');
+ el('span','',S.av,h);el('span','o',`🔥 ${streak()}`,h);el('span','v',`⚡ ${S.xp} XP`,h);el('span','',`🧊 ${S.gel}`,h);
+ const d=S.done[c]||0,ban=el('div','banner','');
+ el('small','',`UNITÉ ${Math.floor(d/4)+1}`,ban);el('div','',`${c} : ton cours du matin`,ban);
+ const tabs=el('div','row','');
+ Object.keys(T).forEach(k=>btn(k,()=>{c=k;home()},tabs,k===c?'on':''));
+ for(let k=0;k<4;k++){const b=btn(k<d%4?'✓':k===d%4?'★':'🔒',start,z,'node'+(k<=d%4?' on':''));b.disabled=k>d%4;b.ariaLabel='Leçon '+(k+1);b.style.marginLeft=`calc(50% - ${40+[0,45,60,20][k]}px)`;pop(b,{delay:k*80,fill:'backwards'})}
+ nav('Parcours');
+}
+function flame(){
+ z.innerHTML='';
+ pop(el('div','big','🔥'));
+ el('h1','o',`${streak()} jour(s) de flamme`);
+ const w=el('div','row week','');
+ for(let k=6;k>=0;k--){const ok=S.days.includes(day(k)),d=new Date();d.setDate(d.getDate()-k);
+  el('span',ok?'ok':'',(ok?'✓ ':'· ')+'DLMMJVS'[d.getDay()],w)}
+ el('p','',`Record : ${S.best} · Gels : ${S.gel}. Un gel gagné tous les 7 jours protège la flamme si tu rates un jour.`);
+ nav('Flamme');
+}
+function account(){
+ z.innerHTML='';
+ el('h2','','Qui se réveille ?');
+ const l=el('div','list','');
+ Object.keys(D.users).forEach(n=>btn(`${D.users[n].av} ${n}`,()=>{D.cur=n;save();home()},l,n===D.cur?'on':''));
+ const inp=el('input','','');inp.placeholder='Nouveau pseudo';inp.maxLength=16;inp.ariaLabel='Nouveau pseudo';
+ const av=el('div','row','');let a='🦊';
+ ['🦊','🐼','🐸','🦁','🐧'].forEach(e=>btn(e,ev=>{a=e;av.querySelector('.on')?.classList.remove('on');ev.target.classList.add('on')},av,e===a?'on':''));
+ btn('Créer mon compte',()=>{const n=inp.value.trim();if(!n)return inp.focus();
+  if(!Object.hasOwn(D.users,n))D.users[n]={av:a,n:0,best:0,last:'',days:[],done:{},xp:0,gel:0};
+  D.cur=n;save();home()},z,'go');
+ el('p','','Compte enregistré sur cet appareil seulement.');
+ if(D.users[D.cur])nav('Compte');
+}
+function start(){list=mix(T[c].q);total=list.length;i=0;ask()}
+function ask(){
+ if(i===total)return win();
+ z.innerHTML='';
+ const top=el('div','row','');top.style.flexWrap='nowrap';
+ const x=btn('✕',home,top);x.ariaLabel='Quitter';
+ const fill=el('i','',"",el('div','bar','',top));fill.style.width=last+'%';
+ fill.offsetWidth;last=i/total*100;fill.style.width=last+'%';
+ c==='Échecs'?chess(list[i]):words(list[i]);
+ enter();
+}
+function fail(t){document.getElementById('msg').textContent=t}
+function words([src,ans,extra]){
+ el('h2','','Traduis cette phrase');
+ const say=btn('🔊 '+src,()=>{const u=new SpeechSynthesisUtterance(src);u.lang=T[c].lang;speechSynthesis.speak(u)});
+ say.style.width='100%';
+ const line=el('div','row','');line.id='line';
+ const bank=el('div','row','');
+ el('p','','').id='msg';
+ mix((ans+' '+extra).split(' ')).forEach(w=>{const b=btn(w,()=>{b.disabled=true;const t=btn(w,()=>{t.remove();b.disabled=false;pop(b);ok.disabled=!line.children.length},line);ok.disabled=false;pop(t)},bank)});
+ const ok=btn('Valider',()=>{
+  if([...line.children].map(e=>e.textContent).join(' ')===ans)good();
+  else{list.push(list.splice(i,1)[0]);ask();fail(`Raté. « ${src} » = ${ans}`);shake(document.getElementById('msg'))}},z,'go');
+ ok.disabled=true;
+}
+function chess([fen,from,to]){
+ el('h2','','Les blancs font mat en 1');
+ const bd=el('div','','');bd.id='board';let sel;
+ el('p','','Touche la pièce, puis la case.').id='msg';
+ fen.split('/').forEach((row,r)=>[...row].flatMap(p=>+p?Array(+p).fill(''):p).forEach((p,f)=>{
+  const sq='abcdefgh'[f]+(8-r),white=p&&p===p.toUpperCase();
+  const b=btn(p?(white?{K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙'}[p]:{k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'}[p]+'\uFE0E'):'',()=>{
+   if(white){bd.querySelector('.on')?.classList.remove('on');b.classList.add('on');sel=sq;pop(b)}
+   else if(sel){if(sel===from&&sq===to){b.textContent=bd.querySelector('.on').textContent;bd.querySelector('.on').textContent='';pop(b);good()}else{fail('Pas mat, réessaie.');shake(bd)}}},bd,(f+r)%2?'d':'');
+  b.ariaLabel=sq+' '+p}));
+}
+function win(){
+ if(S.last!==day(0)){
+  const gel=S.last===day(2)&&S.gel>0;
+  if(gel)S.gel--;
+  S.n=gel||S.last===day(1)?S.n+1:1;S.last=day(0);
+  S.days=[...S.days,day(0)].slice(-30);S.best=Math.max(S.best,S.n);
+  if(S.n%7===0)S.gel=Math.min(2,S.gel+1);
+ }
+ S.done[c]=(S.done[c]||0)+1;S.xp+=10;save();
+ z.innerHTML='';
+ pop(el('div','big','🔥'),{duration:700});
+ el('h1','o',`${S.n} jour(s) !`);el('p','','+10 XP. Va ouvrir les volets.');
+ btn('Continuer',home,z,'go');confetti();
+}
+home();
+</script>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+</body>
+</html>
